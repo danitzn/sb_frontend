@@ -24,6 +24,13 @@ describe('normalizeCurrency', () => {
     expect(normalizeCurrency('Venta $4500 y compra $3000.00')).toBe('Venta Gs. 4.500 y compra Gs. 3.000')
   })
 
+  it('quita decimales de montos que ya están en Gs.', () => {
+    expect(normalizeCurrency('Gs. 10000.0')).toBe('Gs. 10.000')
+    expect(normalizeCurrency('Gs 10.000,00')).toBe('Gs. 10.000')
+    expect(normalizeCurrency('Cuesta Gs. 4.500,50 el kg')).toBe('Cuesta Gs. 4.501 el kg')
+    expect(normalizeCurrency('$10,000.00')).toBe('Gs. 10.000')
+  })
+
   it('no toca texto sin montos ni montos ya en Gs.', () => {
     expect(normalizeCurrency('Hola, ¿en qué te ayudo?')).toBe('Hola, ¿en qué te ayudo?')
     expect(normalizeCurrency('Gs. 10.000')).toBe('Gs. 10.000')
