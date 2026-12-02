@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, useRef, useEffect } from 'react';
+import { normalizeCurrency } from '@/lib/format';
 
 interface Message {
   id: string;
@@ -31,6 +32,9 @@ const SUGGESTIONS = [
   { icon: '📋', text: '¿Qué marcas de Lácteos tienen?' },
 ];
 
+/** Selector de modo, endpoint y botón Test: solo útiles al desarrollar. */
+const SHOW_DEV_TOOLS = process.env.NODE_ENV !== 'production';
+
 const newId = () => crypto.randomUUID();
 
 function errorMessage(error: unknown): string {
@@ -47,6 +51,7 @@ export default function ChatPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [chatMode, setChatMode] = useState<ChatMode>(DEFAULT_CHAT_MODE);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   // Ruta relativa: el rewrite de next.config.ts la reenvía al backend
   const CHAT_API_URL = `/api/proxy/chat/${chatMode}/`;
@@ -86,7 +91,7 @@ export default function ChatPage() {
 
       const botMessage: Message = {
         id: newId(),
-        text: data.response,
+        text: normalizeCurrency(data.response),
         sender: 'bot',
         model: data.model_used,
       };
@@ -108,6 +113,7 @@ export default function ChatPage() {
     } finally {
       clearTimeout(timeoutId);
       setIsLoading(false);
+      inputRef.current?.focus();
     }
   }, [input, isLoading, CHAT_API_URL]);
 
@@ -154,11 +160,11 @@ export default function ChatPage() {
   };
 
   return (
-    <div className="flex flex-col h-screen bg-linear-to-br from-blue-50 to-indigo-100">
-      <div className="flex flex-col flex-1 max-w-4xl w-full mx-auto h-full p-4">
+    <div className="flex flex-col h-dvh bg-linear-to-br from-blue-50 to-indigo-100">
+      <div className="flex flex-col flex-1 min-h-0 max-w-4xl w-full mx-auto p-3 sm:p-4">
 
-        <header className="bg-white rounded-2xl shadow-lg p-6 mb-6 border border-gray-100">
-          <div className="flex items-center justify-between">
+        <header className="bg-white rounded-2xl shadow-lg p-4 sm:p-5 mb-3 sm:mb-4 border border-gray-100">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center space-x-4">
               <div className="w-12 h-12 bg-linear-to-r from-blue-500 to-purple-600 rounded-xl flex items-center justify-center">
                 <span className="text-2xl text-white">🤖</span>
@@ -167,13 +173,21 @@ export default function ChatPage() {
                 <h1 className="text-2xl font-bold text-gray-800">
                   Lynda Carolyn Chatbot
                 </h1>
-                <p className="text-xs text-gray-500">
-                  Endpoint: {CHAT_API_URL}
-                </p>
+                {SHOW_DEV_TOOLS ? (
+                  <p className="text-xs text-gray-500">
+                    Endpoint: {CHAT_API_URL}
+                  </p>
+                ) : (
+                  <p className="text-sm text-gray-500">
+                    Consulta precios y productos del almacén
+                  </p>
+                )}
               </div>
             </div>
 
             <div className="flex items-center space-x-2">
+              {SHOW_DEV_TOOLS && (
+                <>
               {/* Selector de modo */}
               <button
                 onClick={() => setChatMode('cloud')}
@@ -203,6 +217,8 @@ export default function ChatPage() {
               >
                 Test
               </button>
+                </>
+              )}
 
               {messages.length > 0 && (
                 <button
@@ -230,7 +246,12 @@ export default function ChatPage() {
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-linear-to-b from-white to-blue-50/30">
+            <div
+              role="log"
+              aria-live="polite"
+              aria-label="Conversación"
+              className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-linear-to-b from-white to-blue-50/30"
+            >
               {messages.length === 0 && (
                 <div className="text-center py-12">
                   <div className="w-20 h-20 bg-linear-to-r from-blue-100 to-purple-100 rounded-3xl flex items-center justify-center mx-auto mb-4">
@@ -240,7 +261,7 @@ export default function ChatPage() {
                     ¡Hola! Soy Celeste, tu asistente
                   </h3>
                   <p className="text-gray-600 mb-4">
-                    Haz clic en &quot;Test&quot; para verificar que la API esté funcionando.
+                    Pregúntame por productos, precios o stock.
                   </p>
                   <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3 max-w-lg mx-auto">
                     {SUGGESTIONS.map(({ icon, text }) => (
@@ -262,7 +283,7 @@ export default function ChatPage() {
                   key={msg.id}
                   className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'} animate-fade-in`}
                 >
-                  <div className="flex max-w-[85%] space-x-3">
+                  <div className="flex max-w-[90%] sm:max-w-[85%] space-x-3">
                     {msg.sender === 'bot' && (
                       <div className="shrink-0 w-8 h-8 bg-linear-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-white text-sm font-bold">
                         AI
@@ -316,12 +337,15 @@ export default function ChatPage() {
               <div className="flex space-x-3">
                 <div className="flex-1 relative">
                   <input
+                    ref={inputRef}
                     type="text"
+                    aria-label="Mensaje"
+                    autoFocus
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={handleKeyPress}
                     placeholder="Escribe tu consulta sobre productos, precios o stock..."
-                    className="w-full p-4 pr-12 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-gray-50 text-gray-800 placeholder-gray-500 transition duration-200"
+                    className="w-full p-4 pr-20 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-gray-50 text-gray-800 placeholder-gray-500 transition duration-200"
                     disabled={isLoading}
                   />
                   <div className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">
@@ -345,13 +369,13 @@ export default function ChatPage() {
                 </button>
               </div>
               <div className="text-xs text-gray-500 text-center mt-3">
-                Presiona Enter para enviar • Modo: {chatMode}
+                Presiona Enter para enviar{SHOW_DEV_TOOLS && ` • Modo: ${chatMode}`}
               </div>
             </div>
           </div>
         </div>
 
-        <footer className="text-center text-xs text-gray-500 mt-4 pb-2">
+        <footer className="text-center text-xs text-gray-500 mt-3 pb-1">
           Powered by AI Assistant • 2026
         </footer>
       </div>
